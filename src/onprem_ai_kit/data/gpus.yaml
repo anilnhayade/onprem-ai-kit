@@ -1,0 +1,155 @@
+# GPU catalog for onprem-ai-kit.
+# VRAM, bandwidth, dense tensor TFLOPS, and TDP are taken from vendor datasheets.
+# Price ranges are illustrative street/OEM bands for planning, not quotes.
+# See docs/methodology.md.
+
+gpus:
+  - id: h100-sxm
+    name: NVIDIA H100 SXM
+    vendor: nvidia
+    vram_gb: 80
+    memory_bandwidth_gb_s: 3350
+    fp16_tflops: 989
+    fp8_tflops: 1979
+    tdp_w: 700
+    max_per_server: 8
+    form_factor: sxm
+    interconnect: nvlink
+    price_usd_low: 25000
+    price_usd_high: 40000
+    notes: HGX 8-GPU servers are the usual on-prem unit.
+
+  - id: h100-pcie
+    name: NVIDIA H100 PCIe
+    vendor: nvidia
+    vram_gb: 80
+    memory_bandwidth_gb_s: 2000
+    fp16_tflops: 756
+    fp8_tflops: 1513
+    tdp_w: 350
+    max_per_server: 4
+    form_factor: pcie
+    interconnect: pcie
+    price_usd_low: 22000
+    price_usd_high: 32000
+    notes: Lower TDP and bandwidth than SXM. Fits many 4-GPU PCIe chassis.
+
+  - id: h200-sxm
+    name: NVIDIA H200 SXM
+    vendor: nvidia
+    vram_gb: 141
+    memory_bandwidth_gb_s: 4800
+    fp16_tflops: 989
+    fp8_tflops: 1979
+    tdp_w: 700
+    max_per_server: 8
+    form_factor: sxm
+    interconnect: nvlink
+    price_usd_low: 30000
+    price_usd_high: 45000
+    notes: Same compute as H100 SXM with more HBM and bandwidth.
+
+  - id: b200
+    name: NVIDIA B200
+    vendor: nvidia
+    vram_gb: 180
+    memory_bandwidth_gb_s: 8000
+    fp16_tflops: 2250
+    fp8_tflops: 4500
+    tdp_w: 1000
+    max_per_server: 8
+    form_factor: sxm
+    interconnect: nvlink
+    price_usd_low: 35000
+    price_usd_high: 55000
+    notes: 180-192 GB HBM3e depending on SKU. Catalog uses 180 GB.
+
+  - id: l40s
+    name: NVIDIA L40S
+    vendor: nvidia
+    vram_gb: 48
+    memory_bandwidth_gb_s: 864
+    fp16_tflops: 362
+    fp8_tflops: 733
+    tdp_w: 350
+    max_per_server: 8
+    form_factor: pcie
+    interconnect: pcie
+    price_usd_low: 7000
+    price_usd_high: 12000
+    notes: Inference-oriented PCIe GPU. No NVLink.
+
+  - id: a100-80gb
+    name: NVIDIA A100 80GB SXM
+    vendor: nvidia
+    vram_gb: 80
+    memory_bandwidth_gb_s: 2039
+    fp16_tflops: 312
+    fp8_tflops: 0
+    tdp_w: 400
+    max_per_server: 8
+    form_factor: sxm
+    interconnect: nvlink
+    price_usd_low: 10000
+    price_usd_high: 16000
+    notes: No native FP8 tensor cores. FP8 requests fall back to FP16 throughput.
+
+  - id: rtx-6000-ada
+    name: NVIDIA RTX 6000 Ada
+    vendor: nvidia
+    vram_gb: 48
+    memory_bandwidth_gb_s: 960
+    fp16_tflops: 182
+    fp8_tflops: 364
+    tdp_w: 300
+    max_per_server: 4
+    form_factor: pcie
+    interconnect: pcie
+    price_usd_low: 6500
+    price_usd_high: 8500
+    notes: Workstation / small-server GPU with ECC.
+
+  - id: rtx-4090
+    name: NVIDIA GeForce RTX 4090
+    vendor: nvidia
+    vram_gb: 24
+    memory_bandwidth_gb_s: 1008
+    fp16_tflops: 165
+    fp8_tflops: 330
+    tdp_w: 450
+    max_per_server: 2
+    form_factor: workstation
+    interconnect: pcie
+    price_usd_low: 1600
+    price_usd_high: 2200
+    notes: Consumer card. Fine for a lab or small agency, weak for 24/7 multi-tenant serving.
+
+  - id: rtx-5090
+    name: NVIDIA GeForce RTX 5090
+    vendor: nvidia
+    vram_gb: 32
+    memory_bandwidth_gb_s: 1792
+    fp16_tflops: 210
+    fp8_tflops: 419
+    tdp_w: 575
+    max_per_server: 2
+    form_factor: workstation
+    interconnect: pcie
+    price_usd_low: 2000
+    price_usd_high: 3500
+    notes: Consumer Blackwell. 32 GB helps 8B-32B int4 serving.
+
+  - id: mi300x
+    name: AMD Instinct MI300X
+    vendor: amd
+    vram_gb: 192
+    memory_bandwidth_gb_s: 5300
+    fp16_tflops: 1307
+    fp8_tflops: 2615
+    tdp_w: 750
+    max_per_server: 8
+    form_factor: oam
+    interconnect: infinity-fabric
+    price_usd_low: 12000
+    price_usd_high: 20000
+    notes: 192 GB HBM3. ROCm stack required. Price is an illustrative OEM band.

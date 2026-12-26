@@ -1,0 +1,16 @@
+# Invented scenario. Not a real client.
+name: Northbridge Legal LLP (invented)
+users: 200
+concurrency: 24
+model: llama-3.1-70b
+quantization: int4
+context_length: 8192
+gpu: h100-sxm
+region: us
+ha: true
+prompt_tokens: 1024
+output_tokens: 512
+target_tokens_per_s: 20
+notes: >
+  200-seat law firm that must keep client documents on-prem.
+  Llama 3.1 70B at INT4, 8k context, US power pricing.

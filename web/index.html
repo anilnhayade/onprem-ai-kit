@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>onprem-ai-kit — on-prem LLM sizing demo</title>
+    <meta
+      name="description"
+      content="Browser demo of onprem-ai-kit. Sizes private LLM deployments with the same Python core as the CLI. Runs entirely in Pyodide."
+    />
+    <style>
+      :root {
+        --bg: #0f1419;
+        --panel: #1a222c;
+        --ink: #e8eef4;
+        --muted: #9aabbc;
+        --line: #2c3a4a;
+        --accent: #3dd6c6;
+        --warn: #f0b429;
+        --bad: #ff6b6b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.45;
+      }
+      header, main, footer { max-width: 1100px; margin: 0 auto; padding: 1.25rem; }
+      header h1 { margin: 0 0 0.35rem; font-size: 1.7rem; }
+      header p { margin: 0; color: var(--muted); }
+      .grid { display: grid; grid-template-columns: 320px 1fr; gap: 1rem; }
+      @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+      form, .results, .status {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 1rem;
+      }
+      label { display: block; font-size: 0.85rem; color: var(--muted); margin: 0.7rem 0 0.25rem; }
+      input, select {
+        width: 100%;
+        padding: 0.5rem 0.6rem;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: #10161d;
+        color: var(--ink);
+      }
+      button {
+        margin-top: 1rem;
+        width: 100%;
+        padding: 0.7rem;
+        border: 0;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #06221f;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 0.4rem 0.3rem; border-bottom: 1px solid var(--line); }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .muted { color: var(--muted); }
+      .warn { color: var(--warn); }
+      .error { color: var(--bad); }
+      footer { color: var(--muted); font-size: 0.85rem; }
+      code { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>onprem-ai-kit</h1>
+      <p>
+        Size a private LLM deployment in the browser. Same Python core as the CLI,
+        running locally via Pyodide. No server, no account, no data leaves this page.
+      </p>
+    </header>
+    <main class="grid">
+      <form id="form">
+        <label for="preset">Invented scenario</label>
+        <select id="preset">
+          <option value="legal">200-seat legal firm · Llama 3.1 70B INT4</option>
+          <option value="gov">2,000-user air-gapped helpdesk · Llama 3.1 8B FP8</option>
+          <option value="agency">20-person agency · Qwen2.5 7B Q4_K_M</option>
+          <option value="custom">Custom</option>
+        </select>
+        <label for="users">Users</label>
+        <input id="users" type="number" min="1" value="200" />
+        <label for="concurrency">Concurrency (blank = 10% of users)</label>
+        <input id="concurrency" type="number" min="1" placeholder="24" />
+        <label for="model">Model</label>
+        <select id="model"></select>
+        <label for="quant">Quantization</label>
+        <select id="quant">
+          <option>fp16</option>
+          <option>fp8</option>
+          <option>int8</option>
+          <option selected>int4</option>
+          <option>awq</option>
+          <option>gptq</option>
+          <option>q4_k_m</option>
+          <option>q8_0</option>
+        </select>
+        <label for="context">Context length</label>
+        <input id="context" type="number" min="128" value="8192" />
+        <label for="gpu">GPU (blank = auto-pick)</label>
+        <select id="gpu"><option value="">Auto</option></select>
+        <label for="region">Region (power price)</label>
+        <select id="region">
+          <option value="us">United States</option>
+          <option value="eu">Europe</option>
+          <option value="in">India</option>
+          <option value="gcc">GCC</option>
+        </select>
+        <label>
+          <input id="ha" type="checkbox" checked style="width:auto" />
+          N+1 high availability
+        </label>
+        <button id="run" type="submit" disabled>Loading Python…</button>
+        <p id="status" class="muted">Fetching Pyodide and the onprem-ai-kit package.</p>
+      </form>
+      <section class="results">
+        <h2 style="margin-top:0">Plan</h2>
+        <div id="out" class="muted">Results appear here after the runtime is ready.</div>
+      </section>
+    </main>
+    <footer>
+      Planning estimates only. GPU prices are illustrative. See
+      <code>docs/methodology.md</code> in the repository. MIT © 2026 Anil Nhayade.
+    </footer>
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+    <script>
+      const PACKAGE_FILES = [
+        "__init__.py",
+        "catalog.py",
+        "cost.py",
+        "ha.py",
+        "plan.py",
+        "power.py",
+        "quant.py",
+        "sizing.py",
+        "throughput.py",
+        "version.py",
+        "vram.py",
+        "data/__init__.py",
+        "data/models.json",
+        "data/gpus.json",
+      ];
+
+      const PRESETS = {
+        legal: { users: 200, concurrency: 24, model: "llama-3.1-70b", quant: "int4", context: 8192, gpu: "h100-sxm", region: "us", ha: true, prompt_tokens: 1024, output_tokens: 512, pue: 1.4 },
+        gov: { users: 2000, concurrency: 160, model: "llama-3.1-8b", quant: "fp8", context: 4096, gpu: "h200-sxm", region: "gcc", ha: true, prompt_tokens: 256, output_tokens: 192, pue: 1.5 },
+        agency: { users: 20, concurrency: 3, model: "qwen2.5-7b", quant: "q4_k_m", context: 8192, gpu: "rtx-4090", region: "eu", ha: false, prompt_tokens: 512, output_tokens: 256, pue: 1.4 },
+      };
+
+      const $ = (id) => document.getElementById(id);
+      let pyodide = null;
+
+      function applyPreset(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        $("users").value = preset.users;
+        $("concurrency").value = preset.concurrency;
+        $("model").value = preset.model;
+        $("quant").value = preset.quant;
+        $("context").value = preset.context;
+        $("gpu").value = preset.gpu;
+        $("region").value = preset.region;
+        $("ha").checked = preset.ha;
+        $("form").dataset.promptTokens = preset.prompt_tokens;
+        $("form").dataset.outputTokens = preset.output_tokens;
+        $("form").dataset.pue = preset.pue;
+      }
+
+      function fillSelect(select, items, valueKey, labelKey) {
+        for (const item of items) {
+          const opt = document.createElement("option");
+          opt.value = item[valueKey];
+          opt.textContent = item[labelKey];
+          select.appendChild(opt);
+        }
+      }
+
+      function render(result) {
+        const v = result.vram;
+        const t = result.throughput;
+        const p = result.power;
+        const c = result.cost;
+        const money = (range) => `$${Math.round(range.low).toLocaleString()} – $${Math.round(range.high).toLocaleString()}`;
+        const warnings = (result.warnings || []).map((w) => `<li class="warn">${w}</li>`).join("");
+        $("out").innerHTML = `
+          <table>
+            <tbody>
+              <tr><th>Model</th><td class="num">${result.model.name}</td></tr>
+              <tr><th>GPU</th><td class="num">${result.gpu.name}</td></tr>
+              <tr><th>Users / concurrency</th><td class="num">${result.scenario.users} / ${result.concurrency}</td></tr>
+              <tr><th>Tensor parallel / replicas</th><td class="num">${v.tensor_parallel} / ${result.replicas}</td></tr>
+              <tr><th>GPU count (incl. HA)</th><td class="num">${result.gpu_count}</td></tr>
+              <tr><th>Servers (incl. HA)</th><td class="num">${result.servers} · ${result.ha.scheme}</td></tr>
+              <tr><th>Weights</th><td class="num">${v.weights_gb} GiB</td></tr>
+              <tr><th>KV cache</th><td class="num">${v.kv_cache_gb} GiB</td></tr>
+              <tr><th>Overhead</th><td class="num">${v.overhead_gb} GiB</td></tr>
+              <tr><th>VRAM / replica</th><td class="num">${v.total_gb} GiB</td></tr>
+              <tr><th>Decode tokens/sec</th><td class="num">${t.decode_tokens_per_s}</td></tr>
+              <tr><th>Per-user tokens/sec</th><td class="num">${t.per_user_decode_tokens_per_s}</td></tr>
+              <tr><th>TTFT / ITL</th><td class="num">${t.ttft_ms} ms / ${t.itl_ms} ms</td></tr>
+              <tr><th>Rack power</th><td class="num">${p.rack_kw} kW</td></tr>
+              <tr><th>Cooling</th><td class="num">${Math.round(p.cooling_btu_hr).toLocaleString()} BTU/hr</td></tr>
+              <tr><th>Capex (illustrative)</th><td class="num">${money(c.capex)}</td></tr>
+              <tr><th>3-year TCO (illustrative)</th><td class="num">${money(c.three_year_tco)}</td></tr>
+            </tbody>
+          </table>
+          ${warnings ? `<ul>${warnings}</ul>` : ""}
+          <p class="muted">Planning estimates only. Measure on the target engine before buying hardware.</p>
+        `;
+      }
+
+      async function boot() {
+        try {
+          pyodide = await loadPyodide();
+          pyodide.FS.mkdirTree("/lib/onprem_ai_kit/data");
+          for (const rel of PACKAGE_FILES) {
+            const response = await fetch(`./onprem_ai_kit/${rel}`);
+            if (!response.ok) throw new Error(`Missing ${rel}`);
+            const text = await response.text();
+            pyodide.FS.writeFile(`/lib/onprem_ai_kit/${rel}`, text);
+          }
+          await pyodide.runPythonAsync(`
+            import sys
+            sys.path.insert(0, "/lib")
+            from onprem_ai_kit.catalog import list_models, list_gpus
+            from onprem_ai_kit.sizing import Scenario, size_deployment
+            import json
+          `);
+          const models = JSON.parse(pyodide.runPython("json.dumps([{'id': m.id, 'name': m.name} for m in list_models()])"));
+          const gpus = JSON.parse(pyodide.runPython("json.dumps([{'id': g.id, 'name': g.name} for g in list_gpus()])"));
+          fillSelect($("model"), models, "id", "name");
+          fillSelect($("gpu"), gpus, "id", "name");
+          applyPreset("legal");
+          $("run").disabled = false;
+          $("run").textContent = "Size deployment";
+          $("status").textContent = "Ready. Calculations run in this browser.";
+          $("form").requestSubmit();
+        } catch (err) {
+          $("status").innerHTML = `<span class="error">${err}</span>`;
+        }
+      }
+
+      $("preset").addEventListener("change", (event) => applyPreset(event.target.value));
+      $("form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!pyodide) return;
+        const concurrency = $("concurrency").value.trim();
+        const gpu = $("gpu").value;
+        const payload = {
+          users: Number($("users").value),
+          model: $("model").value,
+          quantization: $("quant").value,
+          context_length: Number($("context").value),
+          concurrency: concurrency ? Number(concurrency) : null,
+          gpu: gpu || null,
+          region: $("region").value,
+          ha: $("ha").checked,
+          name: "browser-demo",
+          prompt_tokens: Number($("form").dataset.promptTokens || 512),
+          output_tokens: Number($("form").dataset.outputTokens || 256),
+          pue: Number($("form").dataset.pue || 1.4),
+        };
+        try {
+          pyodide.globals.set("payload_json", JSON.stringify(payload));
+          const raw = pyodide.runPython(`
+            data = json.loads(payload_json)
+            scenario = Scenario(
+                users=int(data["users"]),
+                model=data["model"],
+                quantization=data["quantization"],
+                context_length=int(data["context_length"]),
+                concurrency=data["concurrency"],
+                gpu=data["gpu"],
+                region=data["region"],
+                ha=bool(data["ha"]),
+                name=data["name"],
+                prompt_tokens=int(data["prompt_tokens"]),
+                output_tokens=int(data["output_tokens"]),
+                pue=float(data["pue"]),
+            )
+            json.dumps(size_deployment(scenario).to_dict())
+          `);
+          render(JSON.parse(raw));
+          $("status").textContent = "Sized with the onprem-ai-kit Python core.";
+        } catch (err) {
+          $("out").innerHTML = `<p class="error">${err}</p>`;
+        }
+      });
+
+      boot();
+    </script>
+  </body>
+</html>
