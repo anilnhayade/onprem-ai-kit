@@ -1,0 +1,17 @@
+# Invented scenario. Not a real agency.
+name: Air-gapped civic helpdesk (invented)
+users: 2000
+concurrency: 160
+model: llama-3.1-8b
+quantization: fp8
+context_length: 4096
+gpu: h200-sxm
+region: gcc
+ha: true
+pue: 1.5
+prompt_tokens: 256
+output_tokens: 192
+target_tokens_per_s: 25
+notes: >
+  2,000-user government helpdesk on an air-gapped network.
+  Smaller model, higher concurrency, GCC electricity default, PUE 1.5.

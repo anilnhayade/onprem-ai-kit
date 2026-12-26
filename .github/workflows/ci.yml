@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: lint + test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Ruff
+        run: ruff check src tests
+      - name: Mypy
+        run: mypy src/onprem_ai_kit
+      - name: Pytest
+        run: pytest --cov=onprem_ai_kit --cov-report=term-missing
+      - name: Console script smoke
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          onprem-ai-kit --version
+          onprem-ai-kit models --json >/dev/null
+          onprem-ai-kit size --users 20 --model qwen2.5-7b --gpu rtx-4090 --json >/dev/null
+          python -m build
